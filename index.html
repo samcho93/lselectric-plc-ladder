@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>LS ELECTRIC PLC Ladder AI Agent & 2D Simulator</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --bg-panel: #111827;
+      --bg-card: #1e293b;
+      --border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --blue: #3b82f6;
+      --mono: 'Consolas', 'D2Coding', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* Header */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    .brand span.badge {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: #7dd3fc;
+    }
+    .api-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input, select, textarea, button {
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .input-box {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      outline: none;
+    }
+    .input-box:focus { border-color: var(--accent); }
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { background: #293548; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0f172a;
+    }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-success {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: var(--green);
+      color: #4ade80;
+    }
+
+    /* Main Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 330px 1fr 410px;
+      flex: 1;
+      overflow: hidden;
+    }
+    @media (max-width: 1200px) {
+      .workspace { grid-template-columns: 300px 1fr; overflow-y: auto; }
+      .sim-panel { grid-column: 1 / -1; height: 520px; }
+    }
+    @media (max-width: 768px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      overflow: hidden;
+    }
+    .panel:last-child { border-right: none; }
+    .panel-header {
+      padding: 10px 14px;
+      background: rgba(30, 41, 59, 0.7);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-body {
+      padding: 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Left Panel: AI Agent & Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .preset-btn {
+      text-align: left;
+      font-size: 11.5px;
+      padding: 7px 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); }
+    textarea.prompt-box {
+      width: 100%;
+      min-height: 95px;
+      resize: vertical;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 10px;
+      line-height: 1.45;
+    }
+    .io-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .io-table th, .io-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .io-table th { color: var(--text-muted); font-weight: 600; }
+    .tag-addr {
+      font-family: var(--mono);
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #0f172a;
+      color: var(--accent);
+    }
+
+    /* Center Panel: Ladder & IL */
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--bg-dark);
+      border-color: var(--border);
+      color: var(--accent);
+    }
+    .ladder-canvas {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      overflow-x: auto;
+      flex: 1;
+    }
+    .rung {
+      border-bottom: 1px dashed #1e293b;
+      padding: 12px 0;
+    }
+    .rung-comment {
+      color: #64748b;
+      font-size: 11.5px;
+      margin-bottom: 8px;
+    }
+    .rung-wire {
+      display: flex;
+      align-items: center;
+      min-width: max-content;
+    }
+    .rail-left, .rail-right {
+      width: 4px;
+      height: 54px;
+      background: #475569;
+    }
+    .rail-left.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .branch-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-left: 2px solid #475569;
+      border-right: 2px solid #475569;
+      padding: 4px 0;
+    }
+    .branch-group.live { border-color: var(--green); }
+    .branch-row {
+      display: flex;
+      align-items: center;
+    }
+    .wire-seg {
+      height: 2px;
+      width: 22px;
+      background: #475569;
+      transition: background 0.1s;
+    }
+    .wire-seg.live {
+      background: var(--green);
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.8);
+    }
+    .wire-stretch {
+      flex: 1;
+      min-width: 24px;
+    }
+    .ld-elem {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .ld-elem:hover { background: rgba(255,255,255,0.05); }
+    .ld-addr {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-bottom: 2px;
+    }
+    .ld-sym {
+      font-size: 14px;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: -0.5px;
+    }
+    .ld-elem.active .ld-sym,
+    .ld-elem.active .ld-addr {
+      color: #4ade80;
+      text-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+    }
+    .ld-sub {
+      font-size: 10px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    pre.il-code {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      overflow: auto;
+      flex: 1;
+    }
+
+    /* Right Panel: 2D Simulator */
+    .scene-box {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .control-cabinet {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #475569;
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+    .cabinet-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lamp-row, .switch-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .device-unit {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+    }
+    .pilot-lamp {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid #64748b;
+      background: #1e293b;
+      transition: all 0.12s;
+      position: relative;
+    }
+    .pilot-lamp.on.green {
+      background: #22c55e;
+      box-shadow: 0 0 18px #22c55e, inset 0 0 6px #dcfce7;
+      border-color: #86efac;
+    }
+    .pilot-lamp.on.red {
+      background: #ef4444;
+      box-shadow: 0 0 18px #ef4444, inset 0 0 6px #fee2e2;
+      border-color: #fca5a5;
+    }
+    .pilot-lamp.on.yellow {
+      background: #eab308;
+      box-shadow: 0 0 18px #eab308, inset 0 0 6px #fef9c3;
+      border-color: #fde047;
+    }
+    .pilot-lamp.on.blue {
+      background: #3b82f6;
+      box-shadow: 0 0 18px #3b82f6, inset 0 0 6px #dbeafe;
+      border-color: #93c5fd;
+    }
+    .push-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid #94a3b8;
+      cursor: pointer;
+      transition: transform 0.06s;
+      box-shadow: 0 4px 0 #020617;
+    }
+    .push-btn:active, .push-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #020617;
+    }
+    .push-btn.green { background: radial-gradient(circle at 35% 35%, #4ade80, #16a34a); }
+    .push-btn.red { background: radial-gradient(circle at 35% 35%, #f87171, #dc2626); }
+    .push-btn.yellow { background: radial-gradient(circle at 35% 35%, #facc15, #ca8a04); }
+    .push-btn.blue { background: radial-gradient(circle at 35% 35%, #60a5fa, #2563eb); }
+
+    .selector-sw {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 3px solid #94a3b8;
+      position: relative;
+      cursor: pointer;
+    }
+    .selector-knob {
+      width: 6px;
+      height: 28px;
+      background: #f8fafc;
+      border-radius: 3px;
+      position: absolute;
+      top: 2px;
+      left: 13px;
+      transform: rotate(-35deg);
+      transition: transform 0.15s;
+    }
+    .selector-sw.on .selector-knob {
+      transform: rotate(35deg);
+      background: #4ade80;
+    }
+    .sensor-badge {
+      width: 38px;
+      height: 26px;
+      border-radius: 5px;
+      border: 2px solid #64748b;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .sensor-badge.on {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.25);
+      color: #fbbf24;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+    }
+    .dev-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .dev-desc {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+    .status-bar {
+      background: #070b14;
+      border-top: 1px solid var(--border);
+      padding: 5px 14px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <rect x="2" y="3" width="20" height="18" rx="2" />
+        <path d="M6 8h4M14 8h4M6 12h12M6 16h4M14 16h4" />
+      </svg>
+      <span>LS ELECTRIC PLC Ladder AI Agent</span>
+      <span class="badge">XGK/XGB · PWA + 2D SIM</span>
+    </div>
+
+    <div class="api-controls">
+      <input type="password" id="apiKeyInput" class="input-box" placeholder="Gemini API Key (AIza...)" style="width: 200px;" />
+      <button class="btn" id="saveKeyBtn">키 저장</button>
+      <select id="modelSelect" class="input-box">
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+      </select>
+      <select id="plcSeries" class="input-box">
+        <option value="LS산전 XGB 시리즈 (XG5000)">LS XGB (XBC/XBM)</option>
+        <option value="LS산전 XGK 시리즈 (XG5000)">LS XGK (CPU)</option>
+        <option value="LS산전 XGT 시리즈 (XG5000)">LS XGT 표준</option>
+      </select>
+      <button class="btn btn-success" id="installPwaBtn" style="display:none;">앱 설치</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Panel: AI Prompt & I/O Table -->
+    <section class="panel">
+      <div class="panel-header">
+        <span>1. AI 래더 설계 에이전트 (LS산전)</span>
+        <label style="font-size:11px; font-weight:400; color:var(--text-muted); display:flex; align-items:center; gap:4px; cursor:pointer;">
+          <input type="checkbox" id="incrementalMode" /> 이어서 수정
+        </label>
+      </div>
+      <div class="panel-body">
+        <div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:6px;">LS산전 예제 회로 빠른 로드 (P0000~ / T0000~)</div>
+          <div class="preset-grid">
+            <button class="preset-btn" onclick="loadPreset('selfHold')">자기유지 & 인터록</button>
+            <button class="preset-btn" onclick="loadPreset('conveyor')">컨베이어 & 실린더</button>
+            <button class="preset-btn" onclick="loadPreset('starDelta')">3상 Y-Δ 기동</button>
+            <button class="preset-btn" onclick="loadPreset('tank')">자동 급수 탱크</button>
+          </div>
+        </div>
+
+        <div>
+          <textarea id="promptInput" class="prompt-box" placeholder="예: P0000 시작 버튼을 누르면 P0040 컨베이어가 가동되고, P0002 물체 감지 센서가 ON되면 1.5초(TON T0000 15) 후 P0041 배출 실린더가 전진하도록 LS산전 래더를 짜줘. P0001은 비상정지 B접점."></textarea>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button class="btn btn-primary" id="generateBtn" style="flex:1; justify-content:center;">AI 래더 생성</button>
+            <button class="btn" id="resetSimBtn">PLC 리셋</button>
+          </div>
+          <div id="aiStatus" style="font-size:11.5px; color:var(--accent); margin-top:6px;"></div>
+        </div>
+
+        <div style="flex:1; display:flex; flex-direction:column; min-height:180px;">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px; color:#cbd5e1;">I/O 및 디바이스 할당표 (LS산전)</div>
+          <div style="overflow:auto; border:1px solid var(--border); border-radius:6px; flex:1;">
+            <table class="io-table" id="ioTable">
+              <thead>
+                <tr>
+                  <th>디바이스</th>
+                  <th>구분</th>
+                  <th>설명</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center Panel: Ladder Diagram & IL -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabLadder" onclick="switchTab('ladder')">래더 다이어그램 (실시간 도통)</button>
+          <button class="tab-btn" id="tabIL" onclick="switchTab('il')">XG5000 니모닉 (IL)</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn" onclick="copyIL()">IL 복사</button>
+          <button class="btn" onclick="exportCSV()">XG5000 CSV</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div id="ladderView" class="ladder-canvas"></div>
+        <pre id="ilView" class="il-code" style="display:none;"></pre>
+      </div>
+    </section>
+
+    <!-- Right Panel: 2D Simulator -->
+    <section class="panel sim-panel">
+      <div class="panel-header">
+        <span>3. 2D 설비 & 제어반 시뮬레이터</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select id="sceneSelect" class="input-box" style="padding:3px 6px; font-size:11.5px;" onchange="render2DScene()">
+            <option value="conveyor">컨베이어 & 실린더 라인</option>
+            <option value="motor">3상 유도전동기 패널</option>
+            <option value="tank">자동 급수 탱크</option>
+          </select>
+          <button class="btn" id="muteBtn" style="padding:3px 8px; font-size:11px;" onclick="toggleMute()">🔇 음소거</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <!-- 2D Plant Canvas -->
+        <div class="scene-box">
+          <svg id="plantSvg" viewBox="0 0 380 155" width="100%" height="155"></svg>
+        </div>
+
+        <!-- 2D Operator Control Cabinet -->
+        <div class="control-cabinet">
+          <div class="cabinet-title">
+            <span>OPERATOR CONTROL PANEL (LS산전 I/O)</span>
+            <span style="color:#4ade80;">● RUN</span>
+          </div>
+
+          <div style="font-size:11px; color:#94a3b8; margin-bottom:5px;">출력 램프 / 액추에이터 표시등 (P0040 ~ P0043)</div>
+          <div class="lamp-row" id="lampContainer"></div>
+
+          <div style="font-size:11px; color:#94a3b8; margin-bottom:5px;">입력 푸시버튼 / 셀렉터 / 센서 (P0000 ~ P0003)</div>
+          <div class="switch-row" id="switchContainer"></div>
+        </div>
+
+        <!-- Quick Device Type Config -->
+        <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:10px;">
+          <div style="font-size:11.5px; font-weight:700; margin-bottom:6px; color:#cbd5e1;">스위치 & 램프 설정</div>
+          <div id="deviceConfigGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px;"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="status-bar">
+    <span id="scanStatus">PLC SCAN: RUN (50ms) | 접점 또는 2D 스위치를 눌러 동작을 테스트하세요.</span>
+    <span>LS ELECTRIC XG5000 Compatible</span>
+  </div>
+
+  <script>
+    // --- PWA Service Worker Registration ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      btn.style.display = 'inline-flex';
+      btn.onclick = async () => {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        btn.style.display = 'none';
+      };
+    });
+
+    // --- API Key Storage ---
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    apiKeyInput.value = localStorage.getItem('lselectric_plc_api_key') || '';
+    document.getElementById('saveKeyBtn').onclick = () => {
+      localStorage.setItem('lselectric_plc_api_key', apiKeyInput.value.trim());
+      document.getElementById('aiStatus').textContent = 'API 키가 브라우저에 저장되었습니다.';
+    };
+
+    const INPUT_SLOTS = ['P0000', 'P0001', 'P0002', 'P0003'];
+    const OUTPUT_SLOTS = ['P0040', 'P0041', 'P0042', 'P0043'];
+
+    // --- LS ELECTRIC PLC State & Presets ---
+    const PRESETS = {
+      selfHold: {
+        title: "자기유지 & 인터록 기본 회로 (LS산전)",
+        scene: "motor",
+        io: [
+          { addr: "P0000", type: "입력", desc: "정회전 시작 (PB1)", uiType: "pb", color: "green" },
+          { addr: "P0001", type: "입력", desc: "비상/정지 (PB0)", uiType: "pb", color: "red" },
+          { addr: "P0002", type: "입력", desc: "역회전 시작 (PB2)", uiType: "pb", color: "blue" },
+          { addr: "P0003", type: "입력", desc: "과부하 트립 (THR)", uiType: "ss", color: "yellow" },
+          { addr: "P0040", type: "출력", desc: "정회전 전자접촉기 (MCF)", color: "green" },
+          { addr: "P0041", type: "출력", desc: "역회전 전자접촉기 (MCR)", color: "blue" },
+          { addr: "P0042", type: "출력", desc: "이상 경보 램프 (BZ)", color: "red" }
+        ],
+        rungs: [
+          {
+            comment: "Rung 0: 정회전 자기유지 및 역회전 인터록",
+            branches: [
+              [{ type: "NO", addr: "P0000" }],
+              [{ type: "NO", addr: "P0040" }]
+            ],
+            series: [
+              { type: "NC", addr: "P0001" },
+              { type: "NC", addr: "P0003" },
+              { type: "NC", addr: "P0041" }
+            ],
+            out: { type: "OUT", addr: "P0040" }
+          },
+          {
+            comment: "Rung 1: 역회전 자기유지 및 정회전 인터록",
+            branches: [
+              [{ type: "NO", addr: "P0002" }],
+              [{ type: "NO", addr: "P0041" }]
+            ],
+            series: [
+              { type: "NC", addr: "P0001" },
+              { type: "NC", addr: "P0003" },
+              { type: "NC", addr: "P0040" }
+            ],
+            out: { type: "OUT", addr: "P0041" }
+          },
+          {
+            comment: "Rung 2: 과부하 트립 경보 출력",
+            branches: [[{ type: "NO", addr: "P0003" }]],
+            series: [],
+            out: { type: "OUT", addr: "P0042" }
+          }
+        ]
+      },
+      conveyor: {
+        title: "컨베이어 이송 & 지연 배출 실린더 제어 (LS산전)",
+        scene: "conveyor",
+        io: [
+          { addr: "P0000", type: "입력", desc: "라인 가동 (START)", uiType: "pb", color: "green" },
+          { addr: "P0001", type: "입력", desc: "라인 정지 (STOP)", uiType: "pb", color: "red" },
+          { addr: "P0002", type: "입력", desc: "도착 감지 센서 (LS1)", uiType: "sensor", color: "yellow" },
+          { addr: "P0003", type: "입력", desc: "수동 배출 스위치", uiType: "ss", color: "blue" },
+          { addr: "P0040", type: "출력", desc: "컨베이어 모터 구동", color: "green" },
+          { addr: "P0041", type: "출력", desc: "배출 실린더 솔레노이드", color: "yellow" },
+          { addr: "P0042", type: "출력", desc: "정지/대기 표시등", color: "red" },
+          { addr: "T0000", type: "타이머", desc: "실린더 지연 타이머 (1.5초)" }
+        ],
+        rungs: [
+          {
+            comment: "Rung 0: 컨베이어 모터 자기유지 운전",
+            branches: [
+              [{ type: "NO", addr: "P0000" }],
+              [{ type: "NO", addr: "P0040" }]
+            ],
+            series: [{ type: "NC", addr: "P0001" }],
+            out: { type: "OUT", addr: "P0040" }
+          },
+          {
+            comment: "Rung 1: 제품 도착 센서(P0002) 감지 시 1.5초 지연 타이머",
+            branches: [[{ type: "NO", addr: "P0002" }]],
+            series: [{ type: "NO", addr: "P0040" }],
+            out: { type: "TON", addr: "T0000", k: 15 }
+          },
+          {
+            comment: "Rung 2: 타이머 완료 또는 수동 스위치로 배출 실린더 전진",
+            branches: [
+              [{ type: "NO", addr: "T0000" }],
+              [{ type: "NO", addr: "P0003" }]
+            ],
+            series: [],
+            out: { type: "OUT", addr: "P0041" }
+          },
+          {
+            comment: "Rung 3: 라인 정지 상태 표시등",
+            branches: [[{ type: "NC", addr: "P0040" }]],
+            series: [],
+            out: { type: "OUT", addr: "P0042" }
+          }
+        ]
+      },
+      starDelta: {
+        title: "3상 유도전동기 Y-Δ(스타-델타) 감전압 기동 (LS산전)",
+        scene: "motor",
+        io: [
+          { addr: "P0000", type: "입력", desc: "기동 버튼 (PB-ON)", uiType: "pb", color: "green" },
+          { addr: "P0001", type: "입력", desc: "정지 버튼 (PB-OFF)", uiType: "pb", color: "red" },
+          { addr: "P0002", type: "입력", desc: "비상 인터록", uiType: "ss", color: "yellow" },
+          { addr: "P0040", type: "출력", desc: "메인 접촉기 (MC-M)", color: "green" },
+          { addr: "P0041", type: "출력", desc: "스타 접촉기 (MC-S)", color: "yellow" },
+          { addr: "P0042", type: "출력", desc: "델타 접촉기 (MC-D)", color: "blue" },
+          { addr: "T0000", type: "타이머", desc: "Y->Δ 절환 타이머 (3.0초)" }
+        ],
+        rungs: [
+          {
+            comment: "Rung 0: 메인 전자접촉기(P0040) 자기유지",
+            branches: [[{ type: "NO", addr: "P0000" }], [{ type: "NO", addr: "P0040" }]],
+            series: [{ type: "NC", addr: "P0001" }, { type: "NC", addr: "P0002" }],
+            out: { type: "OUT", addr: "P0040" }
+          },
+          {
+            comment: "Rung 1: Y-Δ 절환 타이머 (3초)",
+            branches: [[{ type: "NO", addr: "P0040" }]],
+            series: [],
+            out: { type: "TON", addr: "T0000", k: 30 }
+          },
+          {
+            comment: "Rung 2: 초기 기동 시 스타(P0041) 여자 (델타 인터록)",
+            branches: [[{ type: "NO", addr: "P0040" }]],
+            series: [{ type: "NC", addr: "T0000" }, { type: "NC", addr: "P0042" }],
+            out: { type: "OUT", addr: "P0041" }
+          },
+          {
+            comment: "Rung 3: 3초 후 델타(P0042) 운전 전환 (스타 인터록)",
+            branches: [[{ type: "NO", addr: "T0000" }]],
+            series: [{ type: "NO", addr: "P0040" }, { type: "NC", addr: "P0041" }],
+            out: { type: "OUT", addr: "P0042" }
+          }
+        ]
+      },
+      tank: {
+        title: "자동 급수 탱크 수위 제어 (LS산전)",
+        scene: "tank",
+        io: [
+          { addr: "P0000", type: "입력", desc: "자동 운전 셀렉터", uiType: "ss", color: "green" },
+          { addr: "P0001", type: "입력", desc: "저수위 센서 (LSL)", uiType: "sensor", color: "blue" },
+          { addr: "P0002", type: "입력", desc: "고수위 센서 (LSH)", uiType: "sensor", color: "yellow" },
+          { addr: "P0003", type: "입력", desc: "강제 배수 밸브", uiType: "ss", color: "red" },
+          { addr: "P0040", type: "출력", desc: "급수 펌프 가동", color: "green" },
+          { addr: "P0041", type: "출력", desc: "배수 밸브 개방", color: "blue" },
+          { addr: "P0042", type: "출력", desc: "만수 경보등", color: "red" }
+        ],
+        rungs: [
+          {
+            comment: "Rung 0: 저수위(P0001) 도달 시 급수 시작, 고수위(P0002) 도달 시 정지",
+            branches: [[{ type: "NO", addr: "P0001" }], [{ type: "NO", addr: "P0040" }]],
+            series: [{ type: "NO", addr: "P0000" }, { type: "NC", addr: "P0002" }],
+            out: { type: "OUT", addr: "P0040" }
+          },
+          {
+            comment: "Rung 1: 수동 배수 스위치 연동",
+            branches: [[{ type: "NO", addr: "P0003" }]],
+            series: [],
+            out: { type: "OUT", addr: "P0041" }
+          },
+          {
+            comment: "Rung 2: 고수위 만수 알림",
+            branches: [[{ type: "NO", addr: "P0002" }]],
+            series: [],
+            out: { type: "OUT", addr: "P0042" }
+          }
+        ]
+      }
+    };
+
+    let currentProgram = JSON.parse(JSON.stringify(PRESETS.conveyor));
+    let mem = {};
+    let timerAcc = {};
+    let boxX = 35;
+    let waterLevel = 25;
+    let motorAngle = 0;
+    let isMuted = true;
+    let audioCtx = null;
+    let manualSensorLock = {};
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('muteBtn').textContent = isMuted ? '🔇 음소거' : '🔊 부저';
+      if (!isMuted && !audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function beepBuzzer() {
+      if (isMuted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 880;
+      gain.gain.value = 0.03;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(() => osc.stop(), 60);
+    }
+
+    function resetPLC() {
+      mem = {};
+      timerAcc = {};
+      manualSensorLock = {};
+      boxX = 35;
+      waterLevel = 25;
+      renderAll();
+    }
+    document.getElementById('resetSimBtn').onclick = resetPLC;
+
+    function loadPreset(key) {
+      currentProgram = JSON.parse(JSON.stringify(PRESETS[key]));
+      document.getElementById('sceneSelect').value = currentProgram.scene || 'conveyor';
+      resetPLC();
+    }
+
+    // --- PLC Scan Cycle (50ms) ---
+    function scanPLC() {
+      currentProgram.rungs.forEach(rung => {
+        let branchLive = false;
+        (rung.branches || []).forEach(branch => {
+          let rowOk = branch.length > 0;
+          branch.forEach(el => {
+            const val = !!mem[el.addr];
+            const cond = el.type === 'NC' ? !val : val;
+            if (!cond) rowOk = false;
+          });
+          if (rowOk) branchLive = true;
+        });
+
+        let seriesOk = branchLive;
+        (rung.series || []).forEach(el => {
+          const val = !!mem[el.addr];
+          const cond = el.type === 'NC' ? !val : val;
+          if (!cond) seriesOk = false;
+        });
+
+        rung._live = seriesOk;
+        const out = rung.out;
+        if (!out) return;
+
+        if (out.type === 'OUT') {
+          mem[out.addr] = seriesOk;
+        } else if (out.type === 'SET') {
+          if (seriesOk) mem[out.addr] = true;
+        } else if (out.type === 'RST') {
+          if (seriesOk) {
+            mem[out.addr] = false;
+            timerAcc[out.addr] = 0;
+          }
+        } else if (out.type === 'TON') {
+          if (seriesOk) {
+            timerAcc[out.addr] = (timerAcc[out.addr] || 0) + 0.5;
+            if (timerAcc[out.addr] >= (out.k || 10)) {
+              mem[out.addr] = true;
+            }
+          } else {
+            timerAcc[out.addr] = 0;
+            mem[out.addr] = false;
+          }
+        }
+      });
+
+      update2DPhysics();
+      updateDynamicUI();
+    }
+
+    function update2DPhysics() {
+      const scene = document.getElementById('sceneSelect').value;
+      if (scene === 'conveyor') {
+        if (mem['P0040'] && !mem['P0041']) {
+          boxX += 2.2;
+          if (boxX > 255) boxX = 255;
+        }
+        if (boxX >= 235 && boxX <= 265) {
+          mem['P0002'] = true;
+        } else if (!manualSensorLock['P0002']) {
+          mem['P0002'] = false;
+        }
+        if (mem['P0041'] && boxX >= 220) {
+          boxX = 35;
+          mem['P0002'] = false;
+        }
+      } else if (scene === 'motor') {
+        if (mem['P0040'] && !mem['P0041']) motorAngle = (motorAngle + 14) % 360;
+        else if (mem['P0041'] && !mem['P0040']) motorAngle = (motorAngle - 14 + 360) % 360;
+      } else if (scene === 'tank') {
+        if (mem['P0040']) waterLevel = Math.min(100, waterLevel + 0.8);
+        if (mem['P0041']) waterLevel = Math.max(0, waterLevel - 1.1);
+        if (!mem['P0040'] && !mem['P0041']) waterLevel = Math.max(0, waterLevel - 0.15);
+
+        if (!manualSensorLock['P0001']) mem['P0001'] = waterLevel <= 25;
+        if (!manualSensorLock['P0002']) mem['P0002'] = waterLevel >= 88;
+      }
+
+      if (mem['P0042']) beepBuzzer();
+    }
+
+    // --- Rendering Functions ---
+    function renderAll() {
+      renderIOTable();
+      renderLadder();
+      renderIL();
+      renderCabinet();
+      render2DScene();
+    }
+
+    function renderIOTable() {
+      const tbody = document.querySelector('#ioTable tbody');
+      tbody.innerHTML = currentProgram.io.map(item => `
+        <tr>
+          <td><span class="tag-addr">${item.addr}</span></td>
+          <td>${item.type}</td>
+          <td>${item.desc}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderLadder() {
+      const container = document.getElementById('ladderView');
+      container.innerHTML = currentProgram.rungs.map((rung, idx) => {
+        const branchesHtml = (rung.branches || []).map(branch => {
+          const elems = branch.map(el => {
+            const isLive = el.type === 'NC' ? !mem[el.addr] : !!mem[el.addr];
+            const sym = el.type === 'NC' ? '─┤/├─' : '─┤ ├─';
+            return `
+              <div class="ld-elem ${isLive ? 'active' : ''}" data-addr="${el.addr}" onclick="toggleContact('${el.addr}')">
+                <span class="ld-addr">${el.addr}</span>
+                <span class="ld-sym">${sym}</span>
+              </div>
+              <div class="wire-seg ${isLive ? 'live' : ''}"></div>
+            `;
+          }).join('');
+          return `<div class="branch-row">${elems}</div>`;
+        }).join('');
+
+        const seriesHtml = (rung.series || []).map(el => {
+          const isLive = el.type === 'NC' ? !mem[el.addr] : !!mem[el.addr];
+          const sym = el.type === 'NC' ? '─┤/├─' : '─┤ ├─';
+          return `
+            <div class="ld-elem ${isLive ? 'active' : ''}" data-addr="${el.addr}" onclick="toggleContact('${el.addr}')">
+              <span class="ld-addr">${el.addr}</span>
+              <span class="ld-sym">${sym}</span>
+            </div>
+            <div class="wire-seg ${isLive ? 'live' : ''}"></div>
+          `;
+        }).join('');
+
+        const out = rung.out;
+        let outSym = `─( ${out.addr} )─`;
+        let outSub = '';
+        if (out.type === 'TON') {
+          outSym = `─[TON ${out.addr} ${out.k}]─`;
+          outSub = `현재: ${Math.floor(timerAcc[out.addr] || 0)} / ${out.k}`;
+        } else if (out.type === 'SET') {
+          outSym = `─[SET ${out.addr}]─`;
+        } else if (out.type === 'RST') {
+          outSym = `─[RST ${out.addr}]─`;
+        }
+
+        return `
+          <div class="rung" id="rung-${idx}">
+            <div class="rung-comment">// ${rung.comment || 'Rung ' + idx}</div>
+            <div class="rung-wire">
+              <div class="rail-left live"></div>
+              <div class="wire-seg live"></div>
+              <div class="branch-group ${rung._live ? 'live' : ''}">${branchesHtml}</div>
+              ${seriesHtml}
+              <div class="wire-seg wire-stretch ${rung._live ? 'live' : ''}"></div>
+              <div class="ld-elem ${mem[out.addr] ? 'active' : ''}" data-out="${out.addr}">
+                <span class="ld-addr">${out.type}</span>
+                <span class="ld-sym">${outSym}</span>
+                ${outSub ? `<span class="ld-sub">${outSub}</span>` : ''}
+              </div>
+              <div class="wire-seg ${rung._live ? 'live' : ''}"></div>
+              <div class="rail-right"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // LS ELECTRIC XG5000 style IL mnemonics (LD, LDN, AND, ANDN, OR, ORN, ORB, OUT, SET, RST, TON)
+    function renderIL() {
+      const lines = [];
+      currentProgram.rungs.forEach((rung, idx) => {
+        lines.push(`; ${rung.comment || 'Step ' + idx}`);
+        const branches = rung.branches || [];
+        branches.forEach((br, bIdx) => {
+          br.forEach((el, eIdx) => {
+            if (bIdx === 0 && eIdx === 0) {
+              lines.push(`${el.type === 'NC' ? 'LDN' : 'LD'}    ${el.addr}`);
+            } else if (bIdx === 0) {
+              lines.push(`${el.type === 'NC' ? 'ANDN' : 'AND'}   ${el.addr}`);
+            } else if (eIdx === 0) {
+              lines.push(`${el.type === 'NC' ? 'ORN' : 'OR'}    ${el.addr}`);
+            } else {
+              lines.push(`${el.type === 'NC' ? 'ANDN' : 'AND'}   ${el.addr}`);
+            }
+          });
+        });
+        (rung.series || []).forEach(el => {
+          lines.push(`${el.type === 'NC' ? 'ANDN' : 'AND'}   ${el.addr}`);
+        });
+        if (rung.out) {
+          if (rung.out.type === 'TON') {
+            lines.push(`TON    ${rung.out.addr} ${rung.out.k}`);
+          } else {
+            lines.push(`${rung.out.type}    ${rung.out.addr}`);
+          }
+        }
+        lines.push('');
+      });
+      lines.push('END');
+      document.getElementById('ilView').textContent = lines.join('
+');
+    }
+
+    function renderCabinet() {
+      const lampContainer = document.getElementById('lampContainer');
+      lampContainer.innerHTML = OUTPUT_SLOTS.map((addr, i) => {
+        const meta = currentProgram.io.find(x => x.addr === addr) || { desc: '예비 출력', color: ['green', 'yellow', 'red', 'blue'][i] };
+        const color = meta.color || ['green', 'yellow', 'red', 'blue'][i];
+        return `
+          <div class="device-unit">
+            <div class="pilot-lamp ${color}" id="lamp-${addr}"></div>
+            <div class="dev-label">${addr}</div>
+            <div class="dev-desc">${meta.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      const switchContainer = document.getElementById('switchContainer');
+      switchContainer.innerHTML = INPUT_SLOTS.map((addr, i) => {
+        const meta = currentProgram.io.find(x => x.addr === addr) || { desc: '입력 접점', uiType: i < 2 ? 'pb' : 'ss', color: ['green', 'red', 'yellow', 'blue'][i] };
+        const uiType = meta.uiType || 'pb';
+        const color = meta.color || 'green';
+        let controlHtml = '';
+        if (uiType === 'pb') {
+          controlHtml = `<button class="push-btn ${color}" id="sw-${addr}"
+            onmousedown="pressPB('${addr}', true)" onmouseup="pressPB('${addr}', false)" onmouseleave="pressPB('${addr}', false)"
+            ontouchstart="pressPB('${addr}', true); event.preventDefault();" ontouchend="pressPB('${addr}', false)"></button>`;
+        } else if (uiType === 'ss') {
+          controlHtml = `<div class="selector-sw" id="sw-${addr}" onclick="toggleSS('${addr}')"><div class="selector-knob"></div></div>`;
+        } else {
+          controlHtml = `<div class="sensor-badge" id="sw-${addr}" onclick="toggleSensor('${addr}')">SENS</div>`;
+        }
+        return `
+          <div class="device-unit">
+            ${controlHtml}
+            <div class="dev-label">${addr}</div>
+            <div class="dev-desc">${meta.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      const cfgGrid = document.getElementById('deviceConfigGrid');
+      cfgGrid.innerHTML = INPUT_SLOTS.map(addr => {
+        const meta = currentProgram.io.find(x => x.addr === addr) || { addr, type: '입력', desc: addr, uiType: 'pb', color: 'green' };
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-dark); padding:4px 6px; border-radius:4px;">
+            <span class="tag-addr">${addr}</span>
+            <select class="input-box" style="padding:2px 4px; font-size:11px;" onchange="changeInputType('${addr}', this.value)">
+              <option value="pb" ${meta.uiType === 'pb' ? 'selected' : ''}>푸시버튼(PB)</option>
+              <option value="ss" ${meta.uiType === 'ss' ? 'selected' : ''}>셀렉터(SS)</option>
+              <option value="sensor" ${meta.uiType === 'sensor' ? 'selected' : ''}>근접센서</option>
+            </select>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function changeInputType(addr, newType) {
+      let meta = currentProgram.io.find(x => x.addr === addr);
+      if (!meta) {
+        meta = { addr, type: '입력', desc: addr, color: 'green' };
+        currentProgram.io.push(meta);
+      }
+      meta.uiType = newType;
+      renderCabinet();
+    }
+
+    function pressPB(addr, state) {
+      mem[addr] = state;
+      const el = document.getElementById('sw-' + addr);
+      if (el) el.classList.toggle('pressed', state);
+    }
+
+    function toggleSS(addr) {
+      mem[addr] = !mem[addr];
+    }
+
+    function toggleSensor(addr) {
+      mem[addr] = !mem[addr];
+      manualSensorLock[addr] = mem[addr];
+    }
+
+    function toggleContact(addr) {
+      mem[addr] = !mem[addr];
+      if (addr === 'P0001' || addr === 'P0002') manualSensorLock[addr] = mem[addr];
+    }
+
+    function updateDynamicUI() {
+      OUTPUT_SLOTS.forEach(addr => {
+        const el = document.getElementById('lamp-' + addr);
+        if (el) el.classList.toggle('on', !!mem[addr]);
+      });
+      INPUT_SLOTS.forEach(addr => {
+        const el = document.getElementById('sw-' + addr);
+        if (el) el.classList.toggle('on', !!mem[addr]);
+      });
+
+      renderLadder();
+      render2DScene();
+    }
+
+    function render2DScene() {
+      const svg = document.getElementById('plantSvg');
+      const scene = document.getElementById('sceneSelect').value;
+
+      if (scene === 'conveyor') {
+        const pusherExt = mem['P0041'] ? 32 : 0;
+        svg.innerHTML = `
+          <rect x="10" y="105" width="320" height="18" rx="9" fill="#334155" stroke="#64748b" stroke-width="2" />
+          <circle cx="25" cy="114" r="6" fill="${mem['P0040'] ? '#22c55e' : '#94a3b8'}" />
+          <circle cx="315" cy="114" r="6" fill="${mem['P0040'] ? '#22c55e' : '#94a3b8'}" />
+          <text x="170" y="138" fill="#94a3b8" font-size="11" text-anchor="middle">CONVEYOR BELT (P0040: ${mem['P0040'] ? 'RUN' : 'STOP'})</text>
+
+          <!-- Proximity Sensor P0002 -->
+          <rect x="245" y="125" width="22" height="12" rx="2" fill="${mem['P0002'] ? '#f59e0b' : '#1e293b'}" stroke="#f59e0b" />
+          <text x="256" y="150" fill="#fbbf24" font-size="10" text-anchor="middle">P0002 센서</text>
+
+          <!-- Pusher Cylinder P0041 -->
+          <rect x="242" y="12" width="28" height="32" rx="3" fill="#475569" stroke="#94a3b8" />
+          <rect x="253" y="44" width="6" height="${16 + pusherExt}" fill="#cbd5e1" />
+          <rect x="244" y="${60 + pusherExt}" width="24" height="6" fill="#eab308" />
+          <text x="295" y="32" fill="#eab308" font-size="11">P0041 실린더</text>
+
+          <!-- Moving Workpiece Box -->
+          <rect x="${boxX}" y="73" width="32" height="32" rx="4" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5" />
+          <text x="${boxX + 16}" y="93" fill="#0f172a" font-size="10" font-weight="bold" text-anchor="middle">BOX</text>
+        `;
+      } else if (scene === 'motor') {
+        const running = mem['P0040'] || mem['P0041'];
+        const mode = mem['P0042'] ? 'DELTA (Δ)' : (mem['P0041'] ? 'STAR (Y)' : (mem['P0040'] ? 'FWD RUN' : 'IDLE'));
+        svg.innerHTML = `
+          <rect x="45" y="30" width="130" height="95" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="2" />
+          <circle cx="110" cy="77" r="34" fill="#0f172a" stroke="${running ? '#22c55e' : '#475569'}" stroke-width="3" />
+          <g transform="translate(110,77) rotate(${motorAngle})">
+            <line x1="-26" y1="0" x2="26" y2="0" stroke="#38bdf8" stroke-width="4" />
+            <line x1="0" y1="-26" x2="0" y2="26" stroke="#38bdf8" stroke-width="4" />
+          </g>
+          <rect x="175" y="65" width="30" height="24" fill="#64748b" />
+          <text x="285" y="55" fill="#f8fafc" font-size="13" font-weight="bold" text-anchor="middle">3-PHASE MOTOR</text>
+          <text x="285" y="78" fill="${running ? '#4ade80' : '#94a3b8'}" font-size="12" text-anchor="middle">상태: ${mode}</text>
+          <text x="285" y="102" fill="#94a3b8" font-size="11" text-anchor="middle">P0040:${mem['P0040']?1:0} | P0041:${mem['P0041']?1:0} | P0042:${mem['P0042']?1:0}</text>
+        `;
+      } else if (scene === 'tank') {
+        const fillH = Math.round((waterLevel / 100) * 100);
+        const fillY = 125 - fillH;
+        svg.innerHTML = `
+          <rect x="90" y="25" width="140" height="100" fill="#0f172a" stroke="#94a3b8" stroke-width="2.5" />
+          <rect x="92" y="${fillY}" width="136" height="${fillH}" fill="rgba(56, 189, 248, 0.55)" />
+          <!-- Inlet Pump P0040 -->
+          <path d="M40 35 H90" stroke="${mem['P0040'] ? '#22c55e' : '#475569'}" stroke-width="8" />
+          <text x="45" y="25" fill="#4ade80" font-size="10">P0040 급수펌프</text>
+          <!-- Drain Valve P0041 -->
+          <path d="M230 115 H285" stroke="${mem['P0041'] ? '#3b82f6' : '#475569'}" stroke-width="8" />
+          <text x="240" y="105" fill="#60a5fa" font-size="10">P0041 배수밸브</text>
+          <!-- Level Sensors -->
+          <circle cx="236" cy="38" r="5" fill="${mem['P0002'] ? '#eab308' : '#334155'}" />
+          <text x="246" y="42" fill="#fde047" font-size="10">P0002 고수위</text>
+          <circle cx="236" cy="100" r="5" fill="${mem['P0001'] ? '#38bdf8' : '#334155'}" />
+          <text x="246" y="104" fill="#7dd3fc" font-size="10">P0001 저수위</text>
+          <text x="160" y="144" fill="#cbd5e1" font-size="11" text-anchor="middle">현재 수위: ${Math.round(waterLevel)}%</text>
+        `;
+      }
+    }
+
+    // --- Tab & Export ---
+    function switchTab(tab) {
+      document.getElementById('tabLadder').classList.toggle('active', tab === 'ladder');
+      document.getElementById('tabIL').classList.toggle('active', tab === 'il');
+      document.getElementById('ladderView').style.display = tab === 'ladder' ? 'block' : 'none';
+      document.getElementById('ilView').style.display = tab === 'il' ? 'block' : 'none';
+    }
+
+    function copyIL() {
+      const code = document.getElementById('ilView').textContent;
+      navigator.clipboard.writeText(code);
+      document.getElementById('aiStatus').textContent = 'XG5000 니모닉(IL) 코드가 클립보드에 복사되었습니다.';
+    }
+
+    function exportCSV() {
+      const rows = ['"Step","Instruction","Device","Comment"'];
+      let step = 0;
+      currentProgram.rungs.forEach(rung => {
+        const branches = rung.branches || [];
+        branches.forEach((br, bIdx) => {
+          br.forEach((el, eIdx) => {
+            let inst = 'LD';
+            if (bIdx === 0 && eIdx === 0) inst = el.type === 'NC' ? 'LDN' : 'LD';
+            else if (bIdx === 0) inst = el.type === 'NC' ? 'ANDN' : 'AND';
+            else if (eIdx === 0) inst = el.type === 'NC' ? 'ORN' : 'OR';
+            else inst = el.type === 'NC' ? 'ANDN' : 'AND';
+            rows.push(`"${step++}","${inst}","${el.addr}","${rung.comment || ''}"`);
+          });
+        });
+        (rung.series || []).forEach(el => {
+          const inst = el.type === 'NC' ? 'ANDN' : 'AND';
+          rows.push(`"${step++}","${inst}","${el.addr}",""`);
+        });
+        if (rung.out) {
+          if (rung.out.type === 'TON') {
+            rows.push(`"${step++}","TON","${rung.out.addr} ${rung.out.k}",""`);
+          } else {
+            rows.push(`"${step++}","${rung.out.type}","${rung.out.addr}",""`);
+          }
+        }
+      });
+      rows.push(`"${step}","END","",""`);
+      const blob = new Blob(["﻿" + rows.join('
+')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'lselectric_xg5000_ladder.csv';
+      a.click();
+    }
+
+    // --- Gemini API Integration ---
+    document.getElementById('generateBtn').onclick = async () => {
+      const apiKey = apiKeyInput.value.trim();
+      const prompt = document.getElementById('promptInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      const series = document.getElementById('plcSeries').value;
+      const incremental = document.getElementById('incrementalMode').checked;
+
+      if (!apiKey) {
+        alert('상단에 Gemini API 키를 먼저 입력해주세요.');
+        return;
+      }
+      if (!prompt) {
+        alert('원하는 PLC 제어 동작을 입력해주세요.');
+        return;
+      }
+
+      const statusEl = document.getElementById('aiStatus');
+      statusEl.textContent = 'Gemini AI가 LS산전 PLC 래더 로직을 설계 중입니다...';
+
+      const systemPrompt = `당신은 LS산전(LS ELECTRIC, ${series}) PLC 자동화 수석 엔지니어입니다.
+사용자의 제어 요구사항을 분석하여 반드시 아래 순수 JSON 형식으로만 응답하세요. 마크다운 백틱이나 부가 설명을 절대 포함하지 마세요.
+시뮬레이터 호환을 위해 LS산전 디바이스 주소 체계인 입력 P0000~P0003, 출력 P0040~P0043, 타이머 T0000~T0003 (설정값 k는 100ms 단위, 예: 1.5초 = 15)를 우선 사용하세요.
+
+JSON 스키마:
+{
+  "title": "프로그램 제목",
+  "scene": "conveyor | motor | tank 중 가장 어울리는 1개",
+  "io": [
+    { "addr": "P0000", "type": "입력", "desc": "설명", "uiType": "pb | ss | sensor", "color": "green | red | yellow | blue" },
+    { "addr": "P0040", "type": "출력", "desc": "설명", "color": "green | red | yellow | blue" }
+  ],
+  "rungs": [
+    {
+      "comment": "Rung 설명",
+      "branches": [
+        [ { "type": "NO | NC", "addr": "P0000" } ]
+      ],
+      "series": [
+        { "type": "NO | NC", "addr": "P0001" }
+      ],
+      "out": { "type": "OUT | SET | RST | TON", "addr": "P0040", "k": 15 }
+    }
+  ]
+}`;
+
+      const userContent = incremental
+        ? `기존 래더 JSON:
+${JSON.stringify(currentProgram)}
+
+수정 요청사항:
+${prompt}`
+        : `신규 제어 요청사항:
+${prompt}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userContent }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'API 호출 오류');
+
+        let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        rawText = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const parsed = JSON.parse(rawText);
+
+        if (!parsed.rungs || !parsed.io) throw new Error('유효한 래더 JSON 구조가 아닙니다.');
+
+        currentProgram = parsed;
+        if (parsed.scene) document.getElementById('sceneSelect').value = parsed.scene;
+        resetPLC();
+        statusEl.textContent = `생성 완료: ${parsed.title || 'LS산전 사용자 정의 래더'}`;
+      } catch (err) {
+        statusEl.textContent = `오류: ${err.message}`;
+      }
+    };
+
+    // Initialize
+    renderAll();
+    setInterval(scanPLC, 50);
+  </script>
+</body>
+</html>
